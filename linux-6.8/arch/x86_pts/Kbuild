@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-2.0
+obj-$(CONFIG_ARCH_HAS_CC_PLATFORM) += coco/
+
+obj-y += entry/
+
+obj-$(CONFIG_PERF_EVENTS) += events/
+
+obj-$(CONFIG_KVM) += kvm/
+
+# Xen paravirtualization support
+obj-$(CONFIG_XEN) += xen/
+
+obj-$(CONFIG_PVH) += platform/pvh/
+
+# Hyper-V paravirtualization support
+obj-$(subst m,y,$(CONFIG_HYPERV)) += hyperv/
+
+obj-y += realmode/
+obj-y += kernel/
+obj-y += mm/
+
+obj-y += crypto/
+
+obj-$(CONFIG_IA32_EMULATION) += ia32/
+
+obj-y += platform/
+obj-y += net/
+
+obj-$(CONFIG_KEXEC_FILE) += purgatory/
+
+obj-y += x86_trp.o pts.o pts_test.o
+obj-y += pts_overhead_blocks.o pts_exec_scan.o
+
+# x86_trp.o contains a generated indirect-branch table that objtool cannot
+# model statically.  The hand-written TRP code does not use ORC unwinding.
+OBJECT_FILES_NON_STANDARD_x86_trp.o := y
+
+# for cleaning
+subdir- += boot tools
+

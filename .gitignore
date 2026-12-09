@@ -1,0 +1,18 @@
+# Nested repository metadata is discarded in this flattened repo.
+**/.git
+
+# Local editor/temp files.
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.bak
+cscope.*
+
+# Primitive benchmark output when no --output-dir is supplied.
+pts-blocks/
+ncscope.*
+
+# Licensed external benchmark installation selected by bench/config.env.
+/spec_cpu2017/

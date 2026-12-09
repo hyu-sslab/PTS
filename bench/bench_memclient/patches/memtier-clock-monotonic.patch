@@ -1,0 +1,112 @@
+diff --git a/client.cpp b/client.cpp
+--- a/client.cpp
++++ b/client.cpp
+@@ -222,7 +222,7 @@ bool client::finished(void)
+ void client::set_start_time() {
+     struct timeval now;
+ 
+-    gettimeofday(&now, NULL);
++    get_monotonic_time(&now);
+     m_stats.set_start_time(&now);
+ }
+ 
+diff --git a/run_stats.cpp b/run_stats.cpp
+--- a/run_stats.cpp
++++ b/run_stats.cpp
+@@ -94,7 +94,7 @@ inline unsigned long int ts_diff_now(struct timeval a)
+ {
+     struct timeval b;
+ 
+-    gettimeofday(&b, NULL);
++    get_monotonic_time(&b);
+     unsigned long long aval = a.tv_sec * 1000000 + a.tv_usec;
+     unsigned long long bval = b.tv_sec * 1000000 + b.tv_usec;
+ 
+@@ -137,7 +137,7 @@ void run_stats::set_start_time(struct timeval* start_time)
+ {
+     struct timeval tv;
+     if (!start_time) {
+-        gettimeofday(&tv, NULL);
++        get_monotonic_time(&tv);
+         start_time = &tv;
+     }
+ 
+@@ -148,7 +148,7 @@ void run_stats::set_end_time(struct timeval* end_time)
+ {
+     struct timeval tv;
+     if (!end_time) {
+-        gettimeofday(&tv, NULL);
++        get_monotonic_time(&tv);
+         end_time = &tv;
+     }
+     m_end_time = *end_time;
+diff --git a/run_stats.h b/run_stats.h
+--- a/run_stats.h
++++ b/run_stats.h
+@@ -21,6 +21,7 @@
+ 
+ #include <stdlib.h>
+ #include <stdio.h>
++#include <time.h>
+ #include <map>
+ #include <vector>
+ #include <string>
+@@ -32,6 +33,19 @@
+ #include "deps/hdr_histogram/hdr_histogram_log.h"
+ 
+ 
++inline void get_monotonic_time(struct timeval *tv)
++{
++    struct timespec ts;
++
++    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
++        perror("clock_gettime(CLOCK_MONOTONIC)");
++        abort();
++    }
++
++    tv->tv_sec = ts.tv_sec;
++    tv->tv_usec = ts.tv_nsec / 1000;
++}
++
+ inline long long int ts_diff(struct timeval a, struct timeval b)
+ {
+     unsigned long long aval = a.tv_sec * 1000000 + a.tv_usec;
+diff --git a/shard_connection.cpp b/shard_connection.cpp
+--- a/shard_connection.cpp
++++ b/shard_connection.cpp
+@@ -98,7 +98,7 @@ request::request(request_type type, unsigned int size, struct timeval* sent_time
+     if (sent_time != NULL)
+         m_sent_time = *sent_time;
+     else {
+-        gettimeofday(&m_sent_time, NULL);
++        get_monotonic_time(&m_sent_time);
+     }
+ }
+ 
+@@ -524,7 +524,7 @@ void shard_connection::process_response(void)
+     bool responses_handled = false;
+ 
+     struct timeval now;
+-    gettimeofday(&now, NULL);
++    get_monotonic_time(&now);
+ 
+     while ((ret = m_protocol->parse_response()) > 0) {
+         bool error = false;
+@@ -626,7 +626,7 @@ void shard_connection::process_first_request() {
+ void shard_connection::fill_pipeline(void)
+ {
+     struct timeval now;
+-    gettimeofday(&now, NULL);
++    get_monotonic_time(&now);
+ 
+     while (!m_conns_manager->finished() && m_pipeline->size() < m_config->pipeline) {
+         if (!is_conn_setup_done()) {
+@@ -737,7 +737,7 @@ void shard_connection::handle_timer_event() {
+ void shard_connection::attempt_reconnect(const char* error_context) {
+     // Update connection error statistics
+     struct timeval now;
+-    gettimeofday(&now, NULL);
++    get_monotonic_time(&now);
+     client* c = static_cast<client*>(m_conns_manager);
+     c->get_stats()->update_connection_error(&now);
+ 

@@ -1,0 +1,10 @@
+/dependencies/src/
+/results/
+/.pts-bench-results.lock
+/config.local.env
+*.log
+*.tmp
+*.out
+*.swp
+*~
+__pycache__/

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-y			+= kernel/ mm/ net/
+obj-$(CONFIG_KVM)	+= kvm/
+obj-$(CONFIG_XEN)	+= xen/
+obj-$(subst m,y,$(CONFIG_HYPERV))	+= hyperv/
+obj-$(CONFIG_CRYPTO)	+= crypto/
+# TRP helpers
+obj-y			+= arm_trp.o pts.o
+obj-$(CONFIG_PTS_TEST)	+= pts_test.o pts_freelist_test.o
+
+# for cleaning
+subdir- += boot

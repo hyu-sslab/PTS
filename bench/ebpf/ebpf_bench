@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Run the original one-pass x86 workloads and append their cumulative counters.
+set -euo pipefail
+if [[ ${1:-} = --help || ${1:-} = -h ]]; then
+  printf 'Usage: %s OUTPUT_FILE\n' "$0"
+  exit 0
+fi
+[[ $# = 1 ]] || { printf 'Usage: %s OUTPUT_FILE\n' "$0" >&2; exit 2; }
+[[ $(uname -m) = x86_64 ]] || { echo 'This workload requires x86-64.' >&2; exit 1; }
+output="$1"
+bench_root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+mode_label="${MODE_LABEL:-$(uname -r)}"
+runner=(env RUNS=1 TRAFFIC_SECONDS=30)
+if (( EUID != 0 )); then
+  runner=(sudo "${runner[@]}")
+fi
+for key in BPFT NETPERF KERNEL_VARIANT XDP_LOADER_BIN; do
+  if [[ -v "$key" ]]; then
+    runner+=("$key=${!key}")
+  fi
+done
+if [[ -n ${XDP_FILTER:-} ]]; then
+  filter="$(command -v -- "$XDP_FILTER")"
+  runner+=("XDP_FILTER_BIN=$filter")
+fi
+if [[ -n ${XDP_FORWARD:-} ]]; then
+  forward="$(command -v -- "$XDP_FORWARD")"
+  runner+=("XDP_FORWARD_BIN=$forward")
+fi
+if [[ -n ${SOCKFILTER_DIR:-} ]]; then
+  sockfilter="$(realpath -- "$SOCKFILTER_DIR")/sockfilter"
+  runner+=("SOCKFILTER_BIN=$sockfilter")
+fi
+if [[ -n ${BCC_DIR:-} ]]; then
+  funclatency="$(realpath -- "$BCC_DIR")/funclatency.py"
+  runner+=("VFS_FUNCLATENCY=$funclatency")
+fi
+
+mkdir -p -- "$bench_root/results-x86"
+result_root="$(mktemp -d "$bench_root/results-x86/legacy-ebpf.XXXXXX")"
+chmod a+rx "$result_root"
+exec 9>>"$output"
+flock -n 9 || { echo 'Another run is writing this CSV.' >&2; exit 1; }
+if [[ ! -s "$output" ]]; then
+  printf 'mode,experiment,prog_id,prog_type,prog_name,run_time_ns,run_cnt\n' >&9
+fi
+shopt -s nullglob
+for condition in xdp-filter xdp-forward sockfilter vfs; do
+  "${runner[@]}" "RESULT_ROOT=$result_root" "$bench_root/ebpf-micro/run.sh" --x86 "$condition"
+  runs=("$result_root"/ebpf-micro/*/"$condition"/*)
+  [[ ${#runs[@]} = 1 ]] || { echo "Cannot find the $condition result." >&2; exit 1; }
+  experiment="$condition"
+  if [[ "$condition" = vfs ]]; then
+    experiment=funclatency_vfs_read
+  fi
+  # The older CSV contains cumulative counters for programs loaded by the
+  # workload, including the XDP dispatcher. The runner also saves per-run deltas.
+  jq -rn --arg mode "$mode_label" --arg experiment "$experiment" \
+    --slurpfile before "${runs[0]}/preload.json" \
+    --slurpfile attached "${runs[0]}/attached.json" \
+    --slurpfile after "${runs[0]}/measurement-end.json" '
+      ($before[0] | map(.id)) as $previous |
+      [$attached[0][] | .id | select(. as $id | $previous | index($id) == null)] as $new |
+      if ($new | length) == 0 then
+        [$mode, $experiment, "NA", "NA", "NA", "NA", "NA"] | @csv
+      else
+        $new[] as $id |
+        (first($after[0][] | select(.id == $id)) // {}) as $program |
+        [$mode, $experiment, $id, ($program.type // "NA"), ($program.name // "NA"),
+         ($program.run_time_ns // ""), ($program.run_cnt // "")] | @csv
+      end
+    ' >&9
+done
+printf 'Saved CSV: %s\nRun data: %s\n' "$output" "$result_root"
