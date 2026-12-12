@@ -443,6 +443,9 @@ static int __init pts_test_sysfs_init(void)
 	ret = pts_overhead_blocks_init(kobj);
 	if (ret)
 		goto err;
+	ret = pts_retention_init(kobj);
+	if (ret)
+		goto err;
 	return 0;
 
 err:

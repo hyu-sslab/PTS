@@ -23,6 +23,15 @@ config ARCH_HAS_PTS_DMA_MONITOR
 config PTS_BATCH
 	bool "Enable PTS batch"
 	depends on PTS
+config PTS_RETENTION_TEST
+	bool "Intel PTS remapped-TRP diagnostic experiment"
+	depends on PTS && X86_64 && !X86_KERNEL_IBT
+	default n
+	help
+	  Opt-in research harness using unregistered diagnostic roots, the real
+	  CR3-write/validation sequence, and a temporary private IDT. Only the
+	  terminal mismatch panic call is redirected for test recovery. Normal
+	  mismatches still panic. Do not enable in production kernels.
 config PTS_LKM
 	bool "Enable PTS to support loadable modules"
 	depends on PTS && MODULES

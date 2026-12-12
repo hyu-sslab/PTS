@@ -10,7 +10,7 @@ This is the modified Linux 6.8 kernel tree for x86-64 and ARM64.
 | `kernel/pts_entry.c`, `kernel/pts_ownership.c` | Shared entry registry and physical-page ownership tracking. |
 | `x86_build.sh`, `arm_build.sh` | Build and install or stage kernels for the target platform. |
 | `x86_config_base`, `arm_config_base` | Base kernel configurations. |
-| `tools/pts/` | Primitive, instruction scan, page mapping, and ARM64 retention tools. |
+| `tools/pts/` | Primitive, instruction scan, page mapping, and ARM64/Intel x86 retention tools. |
 
 ## Build and boot
 
@@ -142,6 +142,12 @@ On an Intel host with Intel pstate, pass `--check` to
 measurement interfaces. Run it with `sudo` and no arguments to collect the
 scan and page-mapping samples. For Intel CR3 switch measurements, boot `pts`.
 See `tools/pts/retest-cr3-intel.sh --help` for options.
+
+### Optional Intel x86 retention diagnostic
+
+`CONFIG_PTS_RETENTION_TEST` enables the diagnostic only when kernel IBT is off.
+Use `trp-retention-x86.py` / `trp-retention-x86.sh`; the original unsuffixed
+tools remain ARM64-specific.
 
 ### Optional ARM64 retention diagnostic
 

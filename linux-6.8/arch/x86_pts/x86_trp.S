@@ -174,7 +174,7 @@ SYM_CODE_END(_tlb_get_cr3_entry)
  * Callers mask IRQs before switching. Successful validation falls through
  * to the inline continuation without a helper return that reads the stack.
  */
-.macro PTS_SWITCH_PT tag
+.macro PTS_SWITCH_PT tag, diagnostic=0
     movabsq $TLB_CR3_BASE_MASK, %r8
 
     cmpq    $CR3_NR_ENTRIES, %rdi
@@ -200,7 +200,15 @@ SYM_CODE_END(_tlb_get_cr3_entry)
 
     .globl \tag\()_start
 \tag\()_start:
+    .if \diagnostic
+    .globl pts_retention_a2
+pts_retention_a2:
+    .endif
     movq    %r10, %cr3               /* Install CR3 */
+    .if \diagnostic
+    .globl pts_retention_post_write
+pts_retention_post_write:
+    .endif
 
     /* Re-fetch the same instruction slot after the CR3 update. */
     movq    %rdi, %rax
@@ -242,7 +250,7 @@ SYM_CODE_START(_cr3_write_by_index_with_fields)
     push    %r11
     pushfq
     cli
-    PTS_SWITCH_PT cr3_critical
+    PTS_SWITCH_PT cr3_critical, 1
     popfq
     pop     %r11
     pop     %r10
@@ -263,13 +271,21 @@ EXPORT_SYMBOL(_cr3_write_by_index_with_fields);
 	ud2
 
 .L__tlb_cr3_mismatch:
-	/* panic(fmt, index, re-fetched address, written address) */
+    .globl pts_retention_abort
+pts_retention_abort:
+	/* Prepare mismatch arguments for the terminal handler. */
 	movq	%rdi, %rsi
 	movq	%rdx, %rcx
 	movq	%r10, %rdx
 	leaq	.L__tlb_cr3_panic_msg(%rip), %rdi
 	andq	$-16, %rsp
+	.globl pts_retention_abort_call
+pts_retention_abort_call:
+#ifdef CONFIG_PTS_RETENTION_TEST
+	call	pts_retention_abort_dispatch
+#else
 	call	panic
+#endif
 	ud2
 
 .L__tlb_cr3_panic_msg:

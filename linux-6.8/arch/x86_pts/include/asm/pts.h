@@ -42,6 +42,11 @@ s64 pts_test_ptbr_add_measured(u64 cr3, u32 *before);
 u64 pts_test_ptbr_free_measured(u64 index, u32 *before);
 bool pts_test_ptbr_released(u64 index, u64 test_cr3);
 int pts_overhead_blocks_init(struct kobject *kobj);
+#ifdef CONFIG_PTS_RETENTION_TEST
+int pts_retention_init(struct kobject *kobj);
+#else
+static inline int pts_retention_init(struct kobject *kobj) { return 0; }
+#endif
 extern unsigned long exception_stub(unsigned long ip);
 extern char cr3_critical_start[];
 //u64 ptbr_add_entry_asid(u64 ptbr);

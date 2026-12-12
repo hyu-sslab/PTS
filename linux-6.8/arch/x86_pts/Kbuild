@@ -30,6 +30,8 @@ obj-$(CONFIG_KEXEC_FILE) += purgatory/
 
 obj-y += x86_trp.o pts.o pts_test.o
 obj-y += pts_overhead_blocks.o pts_exec_scan.o
+obj-$(CONFIG_PTS_RETENTION_TEST) += pts_retention.o pts_retention_asm.o
+OBJECT_FILES_NON_STANDARD_pts_retention_asm.o := y
 
 # x86_trp.o contains a generated indirect-branch table that objtool cannot
 # model statically.  The hand-written TRP code does not use ORC unwinding.

@@ -23,6 +23,8 @@ Usage: $0 [native|pts|pts_mod|pts_bpf]
   X86_BUILD_DIR=DIR             Override the mode's output directory.
   X86_CONFIG_SEED=FILE          Seed a new build directory with a saved config.
   JOBS=N                        Set the number of parallel build jobs.
+  PTS_RETENTION_TEST=1           Build the opt-in Intel retention diagnostic.
+                                Requires X86_KERNEL_IBT disabled in the config.
 Existing .config files in the output directory are reused.
 EOF
 }
@@ -162,7 +164,20 @@ export ARCH=x86_64
 # =======================
 # Config finalize
 # =======================
+RETENTION_REQUESTED=0
+if [[ "${PTS_RETENTION_TEST:-0}" == 1 ]] ||
+   grep -Fxq 'CONFIG_PTS_RETENTION_TEST=y' "$X86_CONFIG_FILE"; then
+    RETENTION_REQUESTED=1
+    scripts/config --file "$X86_CONFIG_FILE" --enable PTS_RETENTION_TEST
+fi
 make O="$BUILD_DIR" LOCALVERSION="$LOCALVERSION" olddefconfig
+if [[ "$RETENTION_REQUESTED" == 1 ]]; then
+    if ! grep -Fxq 'CONFIG_PTS_RETENTION_TEST=y' "$X86_CONFIG_FILE" ||
+       grep -Fxq 'CONFIG_X86_KERNEL_IBT=y' "$X86_CONFIG_FILE"; then
+        echo "ERROR: retention requires CONFIG_PTS_RETENTION_TEST=y and kernel IBT disabled after olddefconfig" >&2
+        exit 1
+    fi
+fi
 for symbol in "${enabled[@]}"; do
     if ! grep -Fxq "CONFIG_${symbol}=y" "$X86_CONFIG_FILE"; then
         echo "ERROR: CONFIG_${symbol} did not enable in mode $MODE" >&2
@@ -188,6 +203,10 @@ make -j"$JOBS" \
 # =======================
 # Resolve outputs
 # =======================
+if [[ "$RETENTION_REQUESTED" == 1 ]]; then
+    "${HOSTCC:-cc}" -O2 -Wall -Wextra -Werror \
+        tools/pts/trp-huge-far-branch-x86.c -o "$BUILD_DIR/trp-huge-far-branch-x86"
+fi
 KREL="$(make -s O="$BUILD_DIR" LOCALVERSION="$LOCALVERSION" kernelrelease)"
 KIMG_SRC="$BUILD_DIR/arch/x86/boot/bzImage"
 
